@@ -11,8 +11,6 @@ Restores Tuta Mail's colors from before upstream release 310 (October 2025):
 - **Red:** neutral grey surfaces with a `#850122` accent in light mode and `#E99497` in dark mode.
 - **Blue:** the same surfaces with `#013E85` in light mode and `#ACC7FF` in dark mode.
 
-The calendar and drive apps and the OLED "true dark" theme keep their upstream colors.
-
 ### Material You
 
 Adds two themes under Settings > Appearance. Both follow the system light or dark mode. In dark mode, surface layers use the classic dark theme's lightness steps for contrast.
