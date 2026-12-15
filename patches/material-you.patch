@@ -290,10 +290,10 @@ index b8888e816..6557ac0f2 100644
  	onEntityUpdatesReceived(updates: ReadonlyArray<EntityUpdateData>): Promise<void> {
 diff --git a/src/ui/DynamicTheme.ts b/src/ui/DynamicTheme.ts
 new file mode 100644
-index 000000000..966ed2e27
+index 000000000..1211ca876
 --- /dev/null
 +++ b/src/ui/DynamicTheme.ts
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,129 @@
 +// @bundleInto:boot
 +
 +/**
@@ -365,13 +365,16 @@ index 000000000..966ed2e27
 +): Promise<Theme | null> {
 +	const mode = isDark ? "dark" : "light"
 +	let palette: Partial<MaterialPalette> | null
-+	const customColor = getCustomColor(preference)
-+	if (customColor) {
-+		palette = await generator.generateMaterialPalette({ sourceColor: customColor, theme: mode })
++	let sourceColor = getCustomColor(preference)
++	if (sourceColor) {
++		palette = await generator.generateMaterialPalette({ sourceColor, theme: mode })
 +	} else {
-+		palette = await getSystemPalette(mode, await getSystemColors().catch(() => ({})), generator)
++		const systemColors: Record<string, string> = await getSystemColors().catch(() => ({}))
++		palette = await getSystemPalette(mode, systemColors, generator)
++		sourceColor = HEX_COLOR.test(systemColors.seed ?? "") ? systemColors.seed : null
 +	}
 +	if (palette == null) return null
++	if (isDark && sourceColor) palette = { ...palette, ...(await getDarkContainers(sourceColor)) }
 +
 +	const outlineVariant = palette.outline_variant ?? base.outline_variant
 +	return {
@@ -382,6 +385,22 @@ index 000000000..966ed2e27
 +		state_bg_hover: outlineVariant + (isDark ? "77" : "44"),
 +		state_bg_focus: outlineVariant + (isDark ? "99" : "55"),
 +		state_bg_active: outlineVariant + (isDark ? "AA" : "66"),
++	}
++}
++
++/**
++ * Tuta draws navigation, lists, menus and dialogs as lighter layers on top of the surface in dark mode. Material's
++ * default container tones (12, 17, 22) barely stand out from the surface, and some systems (e.g. the LineageOS black
++ * theme) even report a black surface_container. Use the color's neutral palette at the lightness of the classic dark
++ * theme's layers (#232323, #363636, #4E4E4E) instead, so they keep the tint but separate as well as in the classic theme.
++ */
++async function getDarkContainers(sourceColor: string): Promise<Partial<MaterialPalette>> {
++	const { argbFromHex, hexFromArgb, themeFromSourceColor } = await import("@material/material-color-utilities")
++	const neutral = themeFromSourceColor(argbFromHex(sourceColor)).palettes.neutral
++	return {
++		surface_container: hexFromArgb(neutral.tone(13)),
++		surface_container_high: hexFromArgb(neutral.tone(22)),
++		surface_container_highest: hexFromArgb(neutral.tone(33)),
 +	}
 +}
 +
