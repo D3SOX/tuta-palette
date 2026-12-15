@@ -1,7 +1,7 @@
 # Maintainer: D3SOX
 _appname=tutanota-desktop
 pkgname=tutanota-desktop-classic-bin
-pkgver=0
+pkgver=376.261210.1
 pkgrel=1
 pkgdesc="Tuta Mail desktop client with the classic (pre-October 2025) color theme"
 arch=('x86_64')
@@ -12,7 +12,7 @@ provides=("$_appname")
 conflicts=("$_appname" "$_appname-bin" "$_appname-linux")
 options=('!strip' '!debug')
 source=("$_appname-$pkgver.AppImage::$url/releases/download/desktop-$pkgver/$_appname-linux.AppImage")
-sha256sums=('SKIP')
+sha256sums=('0dea65ee86b38a8b91d4dd474d5f83a891cad0cedcabe2b46a38d1cbf060003f')
 
 prepare() {
   chmod +x "$_appname-$pkgver.AppImage"
