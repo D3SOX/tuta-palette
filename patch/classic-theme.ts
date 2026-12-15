@@ -1,6 +1,6 @@
 
 // ---------------------------------------------------------------------------
-// tuta-classic: restore the neutral colors Tuta Mail used up to release 309
+// tuta-palette: restore the neutral colors Tuta Mail used up to release 309
 // (before the Material 3 color tokens landed in release 310, October 2025).
 // Appended to src/ui/builtinThemes.ts by apply.sh; upstream's generateThemes is renamed to
 // upstreamGenerateThemes so that new upstream tokens keep their default values.

@@ -1,11 +1,11 @@
 # Maintainer: D3SOX
 _appname=tutanota-desktop
-pkgname=tutanota-desktop-classic-bin
+pkgname=tutanota-desktop-palette-bin
 pkgver=376.261210.1
 pkgrel=1
-pkgdesc="Tuta Mail desktop client with the classic (pre-October 2025) color theme"
+pkgdesc="Tuta Mail desktop client with the classic color themes and Material You"
 arch=('x86_64')
-url="https://github.com/D3SOX/tuta-classic"
+url="https://github.com/D3SOX/tuta-palette"
 license=('GPL-3.0-or-later')
 depends=('alsa-lib' 'gtk3' 'libsecret' 'nss')
 provides=("$_appname")

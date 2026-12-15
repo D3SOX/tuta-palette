@@ -60,9 +60,9 @@ jobs:
           submodules: true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: classic
-      - name: Apply classic theme
-        run: classic/apply.sh .
+          path: palette
+      - name: Apply tuta-palette changes
+        run: palette/apply.sh .
       - name: Read upstream emscripten version
         run: |
           echo "emscripten_version=$(sed -n 's/^  emscripten_version: *//p' .github/workflows/test.yml)" >> "$GITHUB_ENV"
@@ -82,16 +82,69 @@ jobs:
           gh release delete "desktop-$VERSION" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
           gh release create "desktop-$VERSION" "$RUNNER_TEMP/tutanota-desktop-linux.AppImage" -R "$GITHUB_REPOSITORY" \
             --title "Desktop $VERSION" \
-            --notes "Tuta Mail for Linux $VERSION with the classic theme. Upstream release: https://github.com/tutao/tutanota/releases/tag/tutanota-desktop-release-$VERSION"
+            --notes "Tuta Mail for Linux $VERSION with tuta-palette. Upstream release: https://github.com/tutao/tutanota/releases/tag/tutanota-desktop-release-$VERSION"
       - name: Update PKGBUILD
-        working-directory: classic
+        working-directory: palette
         run: |
           sha=$(sha256sum "$RUNNER_TEMP/tutanota-desktop-linux.AppImage" | cut -d' ' -f1)
-          sed -i -e "s/^pkgver=.*/pkgver=$VERSION/" -e "s/^pkgrel=.*/pkgrel=1/" -e "s/^sha256sums=.*/sha256sums=('$sha')/" aur/PKGBUILD
+          # a rebuild of the same upstream version needs a new pkgrel so that pacman updates it
+          pkgrel=1
+          if [ "$(sed -n 's/^pkgver=//p' pacman/PKGBUILD)" = "$VERSION" ]; then
+            pkgrel=$(( $(sed -n 's/^pkgrel=//p' pacman/PKGBUILD) + 1 ))
+          fi
+          sed -i -e "s/^pkgver=.*/pkgver=$VERSION/" -e "s/^pkgrel=.*/pkgrel=$pkgrel/" -e "s/^sha256sums=.*/sha256sums=('$sha')/" pacman/PKGBUILD
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add aur/PKGBUILD
-          git diff --cached --quiet || { git commit -m "chore(aur): update to $VERSION" && git pull --rebase && git push; }
+          git add pacman/PKGBUILD
+          git commit -m "chore(pacman): update to $VERSION-$pkgrel"
+          git pull --rebase
+          git push
+
+  pacman:
+    needs: [check, desktop]
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    env:
+      VERSION: ${{ needs.check.outputs.desktop }}
+    steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed git github-cli desktop-file-utils
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Download AppImage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "desktop-$VERSION" -R "$GITHUB_REPOSITORY" -p tutanota-desktop-linux.AppImage -O "pacman/tutanota-desktop-$VERSION.AppImage"
+      - name: Build and sign package and database
+        env:
+          PACMAN_GPG_KEY: ${{ secrets.PACMAN_GPG_KEY }}
+        working-directory: pacman
+        run: |
+          useradd -m builder
+          chown -R builder .
+          printf '%s\n' "$PACMAN_GPG_KEY" | sudo -u builder gpg --batch --import
+          key=$(sudo -u builder gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
+          sudo -u builder makepkg --noconfirm --sign --key "$key"
+          sudo -u builder repo-add --sign --key "$key" tuta-palette.db.tar.gz ./*.pkg.tar.zst
+          mkdir ../repo
+          cp ./*.pkg.tar.zst ./*.pkg.tar.zst.sig ../repo/
+          for db in db files; do
+            cp "tuta-palette.$db.tar.gz" "../repo/tuta-palette.$db"
+            cp "tuta-palette.$db.tar.gz.sig" "../repo/tuta-palette.$db.sig"
+          done
+      - name: Publish repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view pacman -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create pacman -R "$GITHUB_REPOSITORY" \
+            --title "Pacman repository" --latest=false \
+            --notes "Signed pacman repository for the desktop app. See the README for setup."
+          gh release upload pacman repo/* -R "$GITHUB_REPOSITORY" --clobber
+          for asset in $(gh release view pacman -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name'); do
+            [ -e "repo/$asset" ] || gh release delete-asset pacman "$asset" -R "$GITHUB_REPOSITORY" --yes
+          done
 
   android:
     needs: check
@@ -108,9 +161,9 @@ jobs:
           submodules: true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: classic
-      - name: Apply classic theme
-        run: classic/apply.sh .
+          path: palette
+      - name: Apply tuta-palette changes
+        run: palette/apply.sh .
       - name: Read upstream toolchain versions
         run: |
           echo "emscripten_version=$(sed -n 's/^  emscripten_version: *//p' .github/workflows/test.yml)" >> "$GITHUB_ENV"
@@ -136,13 +189,13 @@ jobs:
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           APK_SIGN_STORE="$RUNNER_TEMP/release.jks" node android prod
-          mv artifacts/app-android/*.apk "$RUNNER_TEMP/tutanota-classic-$VERSION.apk"
+          mv artifacts/app-android/*.apk "$RUNNER_TEMP/tuta-palette-$VERSION.apk"
           rm "$RUNNER_TEMP/release.jks"
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete "android-$VERSION" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
-          gh release create "android-$VERSION" "$RUNNER_TEMP/tutanota-classic-$VERSION.apk" -R "$GITHUB_REPOSITORY" \
+          gh release create "android-$VERSION" "$RUNNER_TEMP/tuta-palette-$VERSION.apk" -R "$GITHUB_REPOSITORY" \
             --title "Android $VERSION" \
-            --notes "Tuta Mail for Android $VERSION with the classic theme. Upstream release: https://github.com/tutao/tutanota/releases/tag/tutanota-android-release-$VERSION"
+            --notes "Tuta Mail for Android $VERSION with tuta-palette. Upstream release: https://github.com/tutao/tutanota/releases/tag/tutanota-android-release-$VERSION"

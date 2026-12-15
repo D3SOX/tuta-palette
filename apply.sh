@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Applies the classic theme to a tutanota checkout: apply.sh <path-to-tutanota>
+# Applies the tuta-palette changes to a tutanota checkout: apply.sh <path-to-tutanota>
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 file="$1/src/ui/builtinThemes.ts"
@@ -21,4 +21,4 @@ for patch in "$here"/patches/*.patch; do
 	git -C "$1" apply --whitespace=nowarn "$patch"
 	echo "apply.sh: applied $(basename "$patch")"
 done
-echo "apply.sh: classic theme applied to $file"
+echo "apply.sh: done"

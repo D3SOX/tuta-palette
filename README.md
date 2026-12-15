@@ -1,4 +1,4 @@
-# tuta-classic
+# tuta-palette
 
 Unofficial builds of [Tuta Mail](https://github.com/tutao/tutanota) for Linux and Android with the color theme Tuta used up to release 309 (September 2025). The red light theme has neutral grey surfaces and the dark red `#850122` accent, and the red dark theme has black and dark grey surfaces with the salmon `#E99497` accent. The blue themes use the same surfaces with `#013E85` and `#ACC7FF` accents. This project is not affiliated with Tutao GmbH.
 
@@ -17,11 +17,20 @@ A scheduled workflow checks for new upstream desktop and Android releases every 
 
 **Android.** Download the APK from the latest `android-*` release, or add this repository to [Obtainium](https://github.com/ImranR98/Obtainium) and filter release titles by `^Android`. The APK has the official app ID `de.tutao.tutanota` but a different signing key. Android only installs it over the official app if signature checks are disabled (for example with CorePatch). Otherwise, uninstall the official app first and log in again.
 
-**Arch Linux.** [`aur/PKGBUILD`](aur/PKGBUILD) installs the latest desktop release to `/opt/tutanota-desktop`, the same path the AUR package `tutanota-desktop-bin` uses, and replaces that package. The workflow updates the PKGBUILD with every release. Your existing profile in `~/.config/tutanota-desktop` keeps working.
+**Arch Linux.** CI publishes a signed pacman repository as assets of the [`pacman`](https://github.com/D3SOX/tuta-palette/releases/tag/pacman) release. Trust its signing key and add the repository:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/D3SOX/tuta-palette/main/pacman/tuta-palette.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key AD98F7925CF795DA62ECB44C0FBDD97D555788A8
+printf '\n[tuta-palette]\nServer = https://github.com/D3SOX/tuta-palette/releases/download/pacman\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Sy tutanota-desktop-palette-bin
+```
+
+The package `tutanota-desktop-palette-bin` installs to `/opt/tutanota-desktop` and replaces `tutanota-desktop-bin` from the AUR. Your existing profile in `~/.config/tutanota-desktop` keeps working, and `pacman -Syu` installs new releases.
 
 **Other Linux.** Download `tutanota-desktop-linux.AppImage` from the latest `desktop-*` release.
 
-These builds don't update themselves. Upstream releases about once a week, and Tuta's servers eventually reject old clients, so install new releases when they appear.
+The AppImage and the APK don't update themselves. Upstream releases about once a week, and Tuta's servers eventually reject old clients, so install new releases when they appear.
 
 ## License
 
