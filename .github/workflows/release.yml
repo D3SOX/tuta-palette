@@ -73,7 +73,7 @@ jobs:
           emscripten-version: ${{ env.emscripten_version }}
       - name: Build AppImage
         run: |
-          node desktop prod --custom-desktop-release --platform linux
+          node desktop prod --custom-desktop-release "" --platform linux
           mv artifacts/desktop/*.AppImage "$RUNNER_TEMP/tutanota-desktop-linux.AppImage"
       - name: Publish release
         env:
