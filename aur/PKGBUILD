@@ -1,0 +1,40 @@
+# Maintainer: D3SOX
+_appname=tutanota-desktop
+pkgname=tutanota-desktop-classic-bin
+pkgver=0
+pkgrel=1
+pkgdesc="Tuta Mail desktop client with the classic (pre-October 2025) color theme"
+arch=('x86_64')
+url="https://github.com/D3SOX/tuta-classic"
+license=('GPL-3.0-or-later')
+depends=('alsa-lib' 'gtk3' 'libsecret' 'nss')
+provides=("$_appname")
+conflicts=("$_appname" "$_appname-bin" "$_appname-linux")
+options=('!strip' '!debug')
+source=("$_appname-$pkgver.AppImage::$url/releases/download/desktop-$pkgver/$_appname-linux.AppImage")
+sha256sums=('SKIP')
+
+prepare() {
+  chmod +x "$_appname-$pkgver.AppImage"
+  ./"$_appname-$pkgver.AppImage" --appimage-extract >/dev/null
+  desktop-file-edit --set-key=Exec --set-value="/opt/$_appname/$_appname" \
+    --remove-key="X-AppImage-Version" "squashfs-root/$_appname.desktop"
+}
+
+package() {
+  find squashfs-root/{locales,resources,usr/share/icons}/ -type d -exec chmod 755 {} +
+
+  install -d "$pkgdir/opt/$_appname/"
+  cp -a squashfs-root/* "$pkgdir/opt/$_appname/"
+  chmod 4755 "$pkgdir/opt/$_appname/chrome-sandbox"
+  rm -rf "$pkgdir/opt/$_appname/usr/"
+  rm "$pkgdir/opt/$_appname"/{"$_appname".desktop,AppRun}
+  chmod 644 "$pkgdir/opt/$_appname"/resources/app.asar
+  [ ! -f "$pkgdir/opt/$_appname/resources/app-update.yml" ] || chmod 644 "$pkgdir/opt/$_appname/resources/app-update.yml"
+
+  install -d "$pkgdir/usr/bin"
+  ln -s "/opt/$_appname/$_appname" "$pkgdir/usr/bin/"
+  install -Dm644 "squashfs-root/$_appname.desktop" -t "$pkgdir/usr/share/applications/"
+  install -d "$pkgdir/usr/share/icons/"
+  cp -r squashfs-root/usr/share/icons/hicolor/ "$pkgdir/usr/share/icons/"
+}

@@ -1,0 +1,21 @@
+# tuta-classic
+
+Unofficial builds of [Tuta Mail](https://github.com/tutao/tutanota) for Linux and Android with the color theme Tuta used up to release 309 (September 2025). The light theme has neutral grey surfaces and the dark red `#850122` accent. The dark theme has black and dark grey surfaces with the salmon `#E99497` accent. This project is not affiliated with Tutao GmbH.
+
+Release 310 switched Tuta to Material 3 color tokens with tinted surfaces. Upstream renamed the tokens, so this project can't revert the old theme file. [`patch/classic-theme.ts`](patch/classic-theme.ts) maps the old colors onto the new tokens instead, for the mail app's default light and dark themes. Every other color, the OLED dark theme, and the calendar and drive apps stay as upstream ships them.
+
+A scheduled workflow checks for new upstream desktop and Android releases every six hours, applies the patch to the release tag, and publishes the result here as `desktop-<version>` and `android-<version>` releases.
+
+## Install
+
+**Android.** Download the APK from the latest `android-*` release, or add this repository to [Obtainium](https://github.com/ImranR98/Obtainium) and filter release titles by `^Android`. The APK has the official app ID `de.tutao.tutanota` but a different signing key. Android only installs it over the official app if signature checks are disabled (for example with CorePatch). Otherwise, uninstall the official app first and log in again.
+
+**Arch Linux.** [`aur/PKGBUILD`](aur/PKGBUILD) installs the latest desktop release to `/opt/tutanota-desktop`, the same path the AUR package `tutanota-desktop-bin` uses, and replaces that package. The workflow updates the PKGBUILD with every release. Your existing profile in `~/.config/tutanota-desktop` keeps working.
+
+**Other Linux.** Download `tutanota-desktop-linux.AppImage` from the latest `desktop-*` release.
+
+These builds don't update themselves. Upstream releases about once a week, and Tuta's servers eventually reject old clients, so install new releases when they appear.
+
+## License
+
+GPL-3.0, like upstream.

@@ -1,0 +1,147 @@
+name: Release
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Upstream version to build, e.g. 376.261210.1 (default: latest upstream release)"
+        required: false
+      force:
+        description: "Rebuild even if a release for this version exists"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      desktop: ${{ steps.versions.outputs.desktop }}
+      android: ${{ steps.versions.outputs.android }}
+    steps:
+      - id: versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          latest() {
+            git ls-remote --tags --refs https://github.com/tutao/tutanota "refs/tags/tutanota-$1-release-*" \
+              | sed "s|.*/tutanota-$1-release-||" | sort -V | tail -1
+          }
+          for platform in desktop android; do
+            version=${INPUT_VERSION:-$(latest "$platform")}
+            if [ "$FORCE" != true ] && gh release view "$platform-$version" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "$platform $version is already released"
+              version=""
+            fi
+            echo "$platform=$version" >> "$GITHUB_OUTPUT"
+          done
+
+  desktop:
+    needs: check
+    if: needs.check.outputs.desktop != ''
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.check.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tutao/tutanota
+          ref: tutanota-desktop-release-${{ needs.check.outputs.desktop }}
+          submodules: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: classic
+      - name: Apply classic theme
+        run: classic/apply.sh .
+      - name: Read upstream emscripten version
+        run: echo "emscripten_version=$(sed -n 's/^  emscripten_version: *//p' .github/workflows/test.yml)" >> "$GITHUB_ENV"
+      - uses: ./.github/shared/setup
+      - uses: ./.github/shared/setup-rust
+      - uses: ./.github/shared/setup-emscripten
+        with:
+          emscripten-version: ${{ env.emscripten_version }}
+      - name: Build AppImage
+        run: |
+          node desktop prod --custom-desktop-release --platform linux
+          mv artifacts/desktop/*.AppImage "$RUNNER_TEMP/tutanota-desktop-linux.AppImage"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete "desktop-$VERSION" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "desktop-$VERSION" "$RUNNER_TEMP/tutanota-desktop-linux.AppImage" -R "$GITHUB_REPOSITORY" \
+            --title "Desktop $VERSION" \
+            --notes "Tuta Mail for Linux $VERSION with the classic theme. Upstream release: https://github.com/tutao/tutanota/releases/tag/tutanota-desktop-release-$VERSION"
+      - name: Update PKGBUILD
+        working-directory: classic
+        run: |
+          sha=$(sha256sum "$RUNNER_TEMP/tutanota-desktop-linux.AppImage" | cut -d' ' -f1)
+          sed -i -e "s/^pkgver=.*/pkgver=$VERSION/" -e "s/^pkgrel=.*/pkgrel=1/" -e "s/^sha256sums=.*/sha256sums=('$sha')/" aur/PKGBUILD
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add aur/PKGBUILD
+          git diff --cached --quiet || { git commit -m "chore(aur): update to $VERSION" && git pull --rebase && git push; }
+
+  android:
+    needs: check
+    if: needs.check.outputs.android != ''
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.check.outputs.android }}
+      rust-targets: "aarch64-linux-android armv7-linux-androideabi x86_64-linux-android"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tutao/tutanota
+          ref: tutanota-android-release-${{ needs.check.outputs.android }}
+          submodules: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: classic
+      - name: Apply classic theme
+        run: classic/apply.sh .
+      - name: Read upstream toolchain versions
+        run: |
+          echo "emscripten_version=$(sed -n 's/^  emscripten_version: *//p' .github/workflows/test.yml)" >> "$GITHUB_ENV"
+          echo "ndk_version=$(sed -n 's/^\s*ndkVersion = "\(.*\)"/\1/p' app-android/app/build.gradle.kts)" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 21
+          distribution: temurin
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      - name: Install NDK
+        run: sdkmanager "ndk;$ndk_version"
+      - uses: ./.github/shared/setup
+      - uses: ./.github/shared/setup-rust
+      - uses: ./.github/shared/setup-emscripten
+        with:
+          emscripten-version: ${{ env.emscripten_version }}
+      - name: Build APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          APK_SIGN_ALIAS: ${{ secrets.APK_SIGN_ALIAS }}
+          APK_SIGN_STORE_PASS: ${{ secrets.APK_SIGN_STORE_PASS }}
+          APK_SIGN_KEY_PASS: ${{ secrets.APK_SIGN_KEY_PASS }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          APK_SIGN_STORE="$RUNNER_TEMP/release.jks" node android prod
+          mv artifacts/app-android/*.apk "$RUNNER_TEMP/tutanota-classic-$VERSION.apk"
+          rm "$RUNNER_TEMP/release.jks"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete "android-$VERSION" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "android-$VERSION" "$RUNNER_TEMP/tutanota-classic-$VERSION.apk" -R "$GITHUB_REPOSITORY" \
+            --title "Android $VERSION" \
+            --notes "Tuta Mail for Android $VERSION with the classic theme. Upstream release: https://github.com/tutao/tutanota/releases/tag/tutanota-android-release-$VERSION"
