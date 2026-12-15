@@ -126,7 +126,7 @@ jobs:
           chown -R builder .
           printf '%s\n' "$PACMAN_GPG_KEY" | sudo -u builder gpg --batch --import
           key=$(sudo -u builder gpg --list-secret-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')
-          sudo -u builder makepkg --noconfirm --sign --key "$key"
+          sudo -u builder makepkg --noconfirm --nodeps --sign --key "$key"
           sudo -u builder repo-add --sign --key "$key" tuta-palette.db.tar.gz ./*.pkg.tar.zst
           mkdir ../repo
           cp ./*.pkg.tar.zst ./*.pkg.tar.zst.sig ../repo/
