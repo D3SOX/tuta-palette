@@ -64,7 +64,8 @@ jobs:
       - name: Apply classic theme
         run: classic/apply.sh .
       - name: Read upstream emscripten version
-        run: echo "emscripten_version=$(sed -n 's/^  emscripten_version: *//p' .github/workflows/test.yml)" >> "$GITHUB_ENV"
+        run: |
+          echo "emscripten_version=$(sed -n 's/^  emscripten_version: *//p' .github/workflows/test.yml)" >> "$GITHUB_ENV"
       - uses: ./.github/shared/setup
       - uses: ./.github/shared/setup-rust
       - uses: ./.github/shared/setup-emscripten
