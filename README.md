@@ -4,6 +4,13 @@ Unofficial builds of [Tuta Mail](https://github.com/tutao/tutanota) for Linux an
 
 Release 310 switched Tuta to Material 3 color tokens with tinted surfaces. Upstream renamed the tokens, so this project can't revert the old theme file. [`patch/classic-theme.ts`](patch/classic-theme.ts) maps the old colors onto the new tokens instead, for the mail app's red and blue light and dark themes. Every other color, the OLED dark theme, and the calendar and drive apps stay as upstream ships them.
 
+It also adds two Material You themes to Settings > Appearance. Light or dark follows the system for both:
+
+- **Material You (system colors)** uses the system color scheme. On Android 14 and newer that is the same set of dynamic colors the system apps use. Android 12 and 13 use the wallpaper accent color, and the desktop app uses the accent color from the XDG desktop portal (KDE Plasma, GNOME) or from Windows and macOS. Without a system accent color it falls back to the classic theme.
+- **Material You (custom color)** generates the palette from a color you pick.
+
+The app checks the system colors again when it comes back to the foreground. [`patches/`](patches) contains these changes.
+
 A scheduled workflow checks for new upstream desktop and Android releases every six hours, applies the patch to the release tag, and publishes the result here as `desktop-<version>` and `android-<version>` releases.
 
 ## Install

@@ -17,4 +17,8 @@ desktop="$1/buildSrc/desktop.js"
 if grep -qF '"-c,--custom-desktop-release",' "$desktop"; then
 	sed -i 's/"-c,--custom-desktop-release",/"-c,--custom-desktop-release [url]",/' "$desktop"
 fi
+for patch in "$here"/patches/*.patch; do
+	git -C "$1" apply --whitespace=nowarn "$patch"
+	echo "apply.sh: applied $(basename "$patch")"
+done
 echo "apply.sh: classic theme applied to $file"

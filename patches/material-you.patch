@@ -1,0 +1,505 @@
+diff --git a/app-android/tutashared/src/main/java/de/tutao/tutashared/AndroidThemeFacade.kt b/app-android/tutashared/src/main/java/de/tutao/tutashared/AndroidThemeFacade.kt
+index 79091ee3c..780036956 100644
+--- a/app-android/tutashared/src/main/java/de/tutao/tutashared/AndroidThemeFacade.kt
++++ b/app-android/tutashared/src/main/java/de/tutao/tutashared/AndroidThemeFacade.kt
+@@ -5,6 +5,7 @@ import android.content.SharedPreferences
+ import android.content.res.Configuration
+ import android.content.res.Configuration.UI_MODE_NIGHT_MASK
+ import android.content.res.Configuration.UI_MODE_NIGHT_YES
++import android.os.Build
+ import android.util.Log
+ import androidx.activity.ComponentActivity
+ import androidx.appcompat.app.AppCompatDelegate
+@@ -82,6 +83,44 @@ class AndroidThemeFacade : ThemeFacade {
+ 		return this.uiModeIsNight
+ 	}
+ 
++	override suspend fun getSystemColors(): Map<String, String> {
++		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return emptyMap()
++		val colors = mutableMapOf("seed" to colorHex(android.R.color.system_accent1_500))
++		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
++			for ((token, light, dark) in systemRoleColors()) {
++				colors["light.$token"] = colorHex(light)
++				colors["dark.$token"] = colorHex(dark)
++			}
++		}
++		return colors
++	}
++
++	private fun colorHex(resId: Int): String = String.format("#%06X", 0xFFFFFF and context.getColor(resId))
++
++	@androidx.annotation.RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
++	private fun systemRoleColors(): List<Triple<String, Int, Int>> = listOf(
++		Triple("primary", android.R.color.system_primary_light, android.R.color.system_primary_dark),
++		Triple("on_primary", android.R.color.system_on_primary_light, android.R.color.system_on_primary_dark),
++		Triple("primary_container", android.R.color.system_primary_container_light, android.R.color.system_primary_container_dark),
++		Triple("on_primary_container", android.R.color.system_on_primary_container_light, android.R.color.system_on_primary_container_dark),
++		Triple("secondary", android.R.color.system_secondary_light, android.R.color.system_secondary_dark),
++		Triple("on_secondary", android.R.color.system_on_secondary_light, android.R.color.system_on_secondary_dark),
++		Triple("secondary_container", android.R.color.system_secondary_container_light, android.R.color.system_secondary_container_dark),
++		Triple("on_secondary_container", android.R.color.system_on_secondary_container_light, android.R.color.system_on_secondary_container_dark),
++		Triple("tertiary", android.R.color.system_tertiary_light, android.R.color.system_tertiary_dark),
++		Triple("on_tertiary", android.R.color.system_on_tertiary_light, android.R.color.system_on_tertiary_dark),
++		Triple("tertiary_container", android.R.color.system_tertiary_container_light, android.R.color.system_tertiary_container_dark),
++		Triple("on_tertiary_container", android.R.color.system_on_tertiary_container_light, android.R.color.system_on_tertiary_container_dark),
++		Triple("surface", android.R.color.system_surface_light, android.R.color.system_surface_dark),
++		Triple("surface_container", android.R.color.system_surface_container_light, android.R.color.system_surface_container_dark),
++		Triple("surface_container_high", android.R.color.system_surface_container_high_light, android.R.color.system_surface_container_high_dark),
++		Triple("surface_container_highest", android.R.color.system_surface_container_highest_light, android.R.color.system_surface_container_highest_dark),
++		Triple("on_surface", android.R.color.system_on_surface_light, android.R.color.system_on_surface_dark),
++		Triple("on_surface_variant", android.R.color.system_on_surface_variant_light, android.R.color.system_on_surface_variant_dark),
++		Triple("outline", android.R.color.system_outline_light, android.R.color.system_outline_dark),
++		Triple("outline_variant", android.R.color.system_outline_variant_light, android.R.color.system_outline_variant_dark),
++	)
++
+ 	fun getCurrentThemeOrFallback(): Map<String, String> {
+ 		return getThemeByIdElseFallbackTheme(getThemeIdFromThemePreference())
+ 	}
+@@ -148,6 +187,9 @@ class AndroidThemeFacade : ThemeFacade {
+ 		if (themePreference == "auto:light|dark") {
+ 			return if (uiModeIsNight) "dark" else "light"
+ 		}
++		if (themePreference.startsWith("dynamic:")) {
++			return if (uiModeIsNight) "dynamic_dark" else "dynamic_light"
++		}
+ 		return themePreference
+ 	}
+ 
+diff --git a/app-android/tutashared/src/main/java/de/tutao/tutashared/generated_ipc/ThemeFacade.kt b/app-android/tutashared/src/main/java/de/tutao/tutashared/generated_ipc/ThemeFacade.kt
+index 21e84a357..7cf3f1218 100644
+--- a/app-android/tutashared/src/main/java/de/tutao/tutashared/generated_ipc/ThemeFacade.kt
++++ b/app-android/tutashared/src/main/java/de/tutao/tutashared/generated_ipc/ThemeFacade.kt
+@@ -19,4 +19,9 @@ interface ThemeFacade {
+ 	): Unit
+ 	suspend fun prefersDark(
+ 	): Boolean
++	/**
++	 * Colors of the OS color scheme for the Material You theme: 'seed' (accent color), and on Android 14+ 'light.<token>'/'dark.<token>' role colors. Empty when the OS has none.
++	 */
++	suspend fun getSystemColors(
++	): Map<String, String>
+ }
+diff --git a/app-android/tutashared/src/main/java/de/tutao/tutashared/generated_ipc/ThemeFacadeReceiveDispatcher.kt b/app-android/tutashared/src/main/java/de/tutao/tutashared/generated_ipc/ThemeFacadeReceiveDispatcher.kt
+index 93aa81846..68174b80c 100644
+--- a/app-android/tutashared/src/main/java/de/tutao/tutashared/generated_ipc/ThemeFacadeReceiveDispatcher.kt
++++ b/app-android/tutashared/src/main/java/de/tutao/tutashared/generated_ipc/ThemeFacadeReceiveDispatcher.kt
+@@ -43,6 +43,11 @@ class ThemeFacadeReceiveDispatcher(
+ 				)
+ 				return json.encodeToString(result)
+ 			}
++			"getSystemColors" -> {
++				val result: Map<String, String> = this.facade.getSystemColors(
++				)
++				return json.encodeToString(result)
++			}
+ 			else -> throw Error("unknown method for ThemeFacade: $method")
+ 		}
+ 	}
+diff --git a/ipc-schema/facades/ThemeFacade.json b/ipc-schema/facades/ThemeFacade.json
+index b976f7d86..263a561c8 100644
+--- a/ipc-schema/facades/ThemeFacade.json
++++ b/ipc-schema/facades/ThemeFacade.json
+@@ -31,6 +31,11 @@
+ 		"prefersDark": {
+ 			"arg": [],
+ 			"ret": "boolean"
++		},
++		"getSystemColors": {
++			"doc": "Colors of the OS color scheme for the Material You theme: 'seed' (accent color), and on Android 14+ 'light.<token>'/'dark.<token>' role colors. Empty when the OS has none.",
++			"arg": [],
++			"ret": "Map<string, string>"
+ 		}
+ 	}
+ }
+diff --git a/src/app-kit/native-bridge/common/generatedipc/dispatchers/ThemeFacadeReceiveDispatcher.ts b/src/app-kit/native-bridge/common/generatedipc/dispatchers/ThemeFacadeReceiveDispatcher.ts
+index b82227582..8e4a5815c 100644
+--- a/src/app-kit/native-bridge/common/generatedipc/dispatchers/ThemeFacadeReceiveDispatcher.ts
++++ b/src/app-kit/native-bridge/common/generatedipc/dispatchers/ThemeFacadeReceiveDispatcher.ts
+@@ -23,6 +23,9 @@ export class ThemeFacadeReceiveDispatcher {
+ 			case "prefersDark": {
+ 				return this.facade.prefersDark()
+ 			}
++			case "getSystemColors": {
++				return this.facade.getSystemColors()
++			}
+ 		}
+ 	}
+ }
+diff --git a/src/app-kit/native-bridge/common/generatedipc/dispatchers/ThemeFacadeSendDispatcher.ts b/src/app-kit/native-bridge/common/generatedipc/dispatchers/ThemeFacadeSendDispatcher.ts
+index 0cd5a8b57..bcf389cfe 100644
+--- a/src/app-kit/native-bridge/common/generatedipc/dispatchers/ThemeFacadeSendDispatcher.ts
++++ b/src/app-kit/native-bridge/common/generatedipc/dispatchers/ThemeFacadeSendDispatcher.ts
+@@ -22,4 +22,7 @@ export class ThemeFacadeSendDispatcher implements ThemeFacade {
+ 	async prefersDark(...args: Parameters<ThemeFacade["prefersDark"]>) {
+ 		return this.transport.invokeNative("ipc", ["ThemeFacade", "prefersDark", ...args])
+ 	}
++	async getSystemColors(...args: Parameters<ThemeFacade["getSystemColors"]>) {
++		return this.transport.invokeNative("ipc", ["ThemeFacade", "getSystemColors", ...args])
++	}
+ }
+diff --git a/src/app-kit/native-bridge/common/generatedipc/types/ThemeFacade.d.ts b/src/app-kit/native-bridge/common/generatedipc/types/ThemeFacade.d.ts
+index 600d2288e..98de3c807 100644
+--- a/src/app-kit/native-bridge/common/generatedipc/types/ThemeFacade.d.ts
++++ b/src/app-kit/native-bridge/common/generatedipc/types/ThemeFacade.d.ts
+@@ -10,4 +10,9 @@ export interface ThemeFacade {
+ 	setThemePreference(themePreference: string): Promise<void>
+ 
+ 	prefersDark(): Promise<boolean>
++
++	/**
++	 * Colors of the OS color scheme for the Material You theme: 'seed' (accent color), and on Android 14+ 'light.<token>'/'dark.<token>' role colors. Empty when the OS has none.
++	 */
++	getSystemColors(): Promise<Record<string, string>>
+ }
+diff --git a/src/applications/common/desktop/DesktopThemeFacade.ts b/src/applications/common/desktop/DesktopThemeFacade.ts
+index 0161de7c2..561df989c 100644
+--- a/src/applications/common/desktop/DesktopThemeFacade.ts
++++ b/src/applications/common/desktop/DesktopThemeFacade.ts
+@@ -4,6 +4,7 @@ import { DesktopConfigKey } from "@tutao/app-env"
+ import { ThemeFacade } from "@tutao/native-bridge/generatedIpc/types"
+ import { WindowManager } from "./DesktopWindowManager"
+ import electron from "electron"
++import { execFile } from "node:child_process"
+ 
+ const LIGHT_FALLBACK_THEME: Partial<Theme> = {
+ 	themeId: "light-fallback",
+@@ -64,6 +65,11 @@ export class DesktopThemeFacade implements ThemeFacade {
+ 		return this.nativeTheme.shouldUseDarkColors
+ 	}
+ 
++	async getSystemColors(): Promise<Record<string, string>> {
++		const seed = process.platform === "linux" ? await readPortalAccentColor() : readElectronAccentColor()
++		return seed ? { seed } : {}
++	}
++
+ 	private async applyTheme() {
+ 		for (const window of this.wm.getAll()) {
+ 			await window.updateBackgroundColor()
+@@ -74,8 +80,60 @@ export class DesktopThemeFacade implements ThemeFacade {
+ 		const pref = await this.getThemePreference()
+ 		if (pref === "auto:light|dark") {
+ 			return this.nativeTheme.shouldUseDarkColors ? "dark" : "light"
++		} else if (pref?.startsWith("dynamic:")) {
++			return this.nativeTheme.shouldUseDarkColors ? "dynamic_dark" : "dynamic_light"
+ 		} else {
+ 			return pref ?? "light"
+ 		}
+ 	}
+ }
++
++/** Windows and macOS: the accent color as #rrggbb */
++function readElectronAccentColor(): string | null {
++	try {
++		const rgba = electron.systemPreferences.getAccentColor()
++		return /^[0-9a-fA-F]{6}/.test(rgba) ? "#" + rgba.slice(0, 6) : null
++	} catch (e) {
++		return null
++	}
++}
++
++/**
++ * Linux: the accent color from the XDG desktop portal (KDE Plasma, GNOME and others) as #rrggbb.
++ * See https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Settings.html
++ */
++function readPortalAccentColor(): Promise<string | null> {
++	const args = [
++		"call",
++		"--session",
++		"--dest",
++		"org.freedesktop.portal.Desktop",
++		"--object-path",
++		"/org/freedesktop/portal/desktop",
++		"--method",
++		"org.freedesktop.portal.Settings.ReadOne",
++		"org.freedesktop.appearance",
++		"accent-color",
++	]
++	return new Promise((resolve) => {
++		execFile("gdbus", args, { timeout: 2000 }, (error, stdout) => {
++			// output looks like "(<(0.53, 0.35, 0.63)>,)"; values outside of 0..1 mean that no accent color is set
++			const match = error ? null : /\(([\d.eE+-]+),\s*([\d.eE+-]+),\s*([\d.eE+-]+)\)/.exec(stdout)
++			const channels = match?.slice(1).map(Number) ?? []
++			if (channels.length !== 3 || channels.some((c) => !(c >= 0 && c <= 1))) {
++				resolve(null)
++			} else {
++				resolve(
++					"#" +
++						channels
++							.map((c) =>
++								Math.round(c * 255)
++									.toString(16)
++									.padStart(2, "0"),
++							)
++							.join(""),
++				)
++			}
++		})
++	})
++}
+diff --git a/src/applications/common/settings/AppearanceSettingsViewer.ts b/src/applications/common/settings/AppearanceSettingsViewer.ts
+index b8888e816..6557ac0f2 100644
+--- a/src/applications/common/settings/AppearanceSettingsViewer.ts
++++ b/src/applications/common/settings/AppearanceSettingsViewer.ts
+@@ -14,6 +14,8 @@ import { UserSettingsGroupRootTypeRef } from "@tutao/entities/tutanota"
+ import { deviceConfig } from "../misc/DeviceConfig"
+ import { idToElementId } from "@tutao/meta"
+ import { ClientDetectorSingleton } from "../../../platform-kit/app-env/boot/ClientDetector"
++import { customColorPreference, DEFAULT_CUSTOM_COLOR, DYNAMIC_SYSTEM_PREFERENCE, getCustomColor, isDynamicPreference } from "../../../ui/DynamicTheme"
++import { ColorPickerView } from "../../../ui/base/colorPicker/ColorPickerView"
+ 
+ export class AppearanceSettingsViewer implements UpdatableSettingsViewer {
+ 	private _customThemes: Array<ThemeId> | null = null
+@@ -67,6 +69,10 @@ export class AppearanceSettingsViewer implements UpdatableSettingsViewer {
+ 			}
+ 		})
+ 
++		const themePreference = locator.themeController.themePreference
++		const customColor = isDynamicPreference(themePreference) ? getCustomColor(themePreference) : null
++		const customColorOption = customColorPreference(customColor ?? DEFAULT_CUSTOM_COLOR)
++
+ 		const themeDropDownAttrs: DropDownSelectorAttrs<ThemePreference> = {
+ 			label: "switchColorTheme_action",
+ 			items: [
+@@ -74,13 +80,26 @@ export class AppearanceSettingsViewer implements UpdatableSettingsViewer {
+ 					name: lang.get(name),
+ 					value: value,
+ 				})),
++				{ name: "Material You (system colors)", value: DYNAMIC_SYSTEM_PREFERENCE },
++				{ name: "Material You (custom color)", value: customColorOption },
+ 				...customOptions,
+ 			],
+ 			selectedValue: locator.themeController.themePreference,
+ 			selectionChangedHandler: (value) => locator.themeController.setThemePreference(value),
+ 			dropdownWidth: 300,
+ 		}
+-		return m("#colortheme", m(DropDownSelector, themeDropDownAttrs))
++		return m("#colortheme", [
++			m(DropDownSelector, themeDropDownAttrs),
++			customColor
++				? m(
++						".mt-16",
++						m(ColorPickerView, {
++							value: customColor,
++							onselect: (color) => locator.themeController.setThemePreference(customColorPreference(color)),
++						}),
++					)
++				: null,
++		])
+ 	}
+ 
+ 	onEntityUpdatesReceived(updates: ReadonlyArray<EntityUpdateData>): Promise<void> {
+diff --git a/src/ui/DynamicTheme.ts b/src/ui/DynamicTheme.ts
+new file mode 100644
+index 000000000..ba64c6402
+--- /dev/null
++++ b/src/ui/DynamicTheme.ts
+@@ -0,0 +1,108 @@
++/**
++ * @file Material You theme: colors come from the OS color scheme (Android dynamic colors, the desktop accent color)
++ * or from a color the user picked. Light or dark follows the system.
++ *
++ * The preference is stored like any other theme preference, as "dynamic:system" or "dynamic:#rrggbb".
++ * The resolved themes are "dynamic_light" and "dynamic_dark"; they are saved on the device so that the native side can
++ * color the window and system bars before the web app is loaded.
++ */
++import type { MaterialPalette, Theme, ThemeId, ThemePreference } from "./theme"
++import type { WhitelabelThemeGenerator } from "./WhitelabelThemeGenerator"
++
++export const DYNAMIC_PREFIX = "dynamic:"
++export const DYNAMIC_SYSTEM_PREFERENCE = "dynamic:system"
++export const DYNAMIC_THEME_IDS: ReadonlyArray<ThemeId> = ["dynamic_light", "dynamic_dark"]
++export const DEFAULT_CUSTOM_COLOR = "#850122"
++
++/** Tokens that Android 14+ provides as system role colors, as "light.<token>" and "dark.<token>". */
++const SYSTEM_ROLE_TOKENS = [
++	"primary",
++	"on_primary",
++	"primary_container",
++	"on_primary_container",
++	"secondary",
++	"on_secondary",
++	"secondary_container",
++	"on_secondary_container",
++	"tertiary",
++	"on_tertiary",
++	"tertiary_container",
++	"on_tertiary_container",
++	"surface",
++	"surface_container",
++	"surface_container_high",
++	"surface_container_highest",
++	"on_surface",
++	"on_surface_variant",
++	"outline",
++	"outline_variant",
++] as const
++
++const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
++
++export function isDynamicPreference(preference: ThemePreference | null | undefined): boolean {
++	return preference != null && preference.startsWith(DYNAMIC_PREFIX)
++}
++
++/** @return the picked color of a "dynamic:#rrggbb" preference, null for "dynamic:system" */
++export function getCustomColor(preference: ThemePreference): string | null {
++	const color = preference.slice(DYNAMIC_PREFIX.length)
++	return HEX_COLOR.test(color) ? color : null
++}
++
++export function customColorPreference(color: string): ThemePreference {
++	return DYNAMIC_PREFIX + color.toLowerCase()
++}
++
++/**
++ * @param base the built-in theme for the same light/dark mode, used for every token that the palette doesn't define
++ * @return the theme, or null if the preference is "dynamic:system" and the OS doesn't provide any colors
++ */
++export async function buildDynamicTheme(
++	preference: ThemePreference,
++	isDark: boolean,
++	base: Theme,
++	getSystemColors: () => Promise<Record<string, string>>,
++	generator: WhitelabelThemeGenerator,
++): Promise<Theme | null> {
++	const mode = isDark ? "dark" : "light"
++	let palette: Partial<MaterialPalette> | null
++	const customColor = getCustomColor(preference)
++	if (customColor) {
++		palette = await generator.generateMaterialPalette({ sourceColor: customColor, theme: mode })
++	} else {
++		palette = await getSystemPalette(mode, await getSystemColors().catch(() => ({})), generator)
++	}
++	if (palette == null) return null
++
++	const outlineVariant = palette.outline_variant ?? base.outline_variant
++	return {
++		...base,
++		...palette,
++		themeId: isDark ? "dynamic_dark" : "dynamic_light",
++		// same derivation as the built-in themes: outline_variant with alpha
++		state_bg_hover: outlineVariant + (isDark ? "77" : "44"),
++		state_bg_focus: outlineVariant + (isDark ? "99" : "55"),
++		state_bg_active: outlineVariant + (isDark ? "AA" : "66"),
++	}
++}
++
++async function getSystemPalette(
++	mode: "light" | "dark",
++	systemColors: Record<string, string>,
++	generator: WhitelabelThemeGenerator,
++): Promise<Partial<MaterialPalette> | null> {
++	if (HEX_COLOR.test(systemColors[`${mode}.primary`] ?? "")) {
++		const palette: Partial<MaterialPalette> = {}
++		for (const token of SYSTEM_ROLE_TOKENS) {
++			const color = systemColors[`${mode}.${token}`]
++			if (color && HEX_COLOR.test(color)) palette[token] = color
++		}
++		return palette
++	}
++	const seed = systemColors.seed
++	if (seed && HEX_COLOR.test(seed)) {
++		return generator.generateMaterialPalette({ sourceColor: seed, theme: mode })
++	}
++	return null
++}
+diff --git a/src/ui/ThemeController.ts b/src/ui/ThemeController.ts
+index 873a32922..1aecd98f5 100644
+--- a/src/ui/ThemeController.ts
++++ b/src/ui/ThemeController.ts
+@@ -12,6 +12,7 @@ import { ThemeCustomizations, UnknownThemeCustomizations, WHITELABEL_CUSTOMIZATI
+ import { HtmlSanitizerInterface } from "./utils/HtmlSanitizerInterface"
+ import { type ThemeFacade } from "../app-kit/native-bridge/common/generatedipc/types/ThemeFacade"
+ import { ClientDetector } from "../platform-kit/app-env/boot/ClientDetector"
++import { buildDynamicTheme, DYNAMIC_THEME_IDS, isDynamicPreference } from "./DynamicTheme"
+ 
+ EnvProvider.assertMainOrNodeBoot()
+ 
+@@ -44,6 +45,12 @@ export class ThemeController implements BaseThemeProvider {
+ 		this.observableThemeId = stream(this.themeId)
+ 		// We run them in parallel to initialize as soon as possible
+ 		this.initialized = Promise.all([this._initializeTheme(), this.updateSavedBuiltinThemes()])
++		// The OS colors can change while the app is in the background, e.g. with a new wallpaper or accent color
++		const reloadDynamicTheme = () => {
++			if (isDynamicPreference(this._themePreference) && document.visibilityState === "visible") this.reloadTheme()
++		}
++		window.addEventListener?.("focus", reloadDynamicTheme)
++		document.addEventListener?.("visibilitychange", reloadDynamicTheme)
+ 	}
+ 
+ 	async _initializeTheme() {
+@@ -113,7 +120,7 @@ export class ThemeController implements BaseThemeProvider {
+ 	 * @returns `true` if the theme is a light theme, otherwise `false`.
+ 	 */
+ 	public isLightTheme = (theme: Theme = this.getCurrentTheme()) => {
+-		const lightThemes: Array<ThemeId> = ["light", "light_secondary"]
++		const lightThemes: Array<ThemeId> = ["light", "light_secondary", "dynamic_light"]
+ 		return lightThemes.includes(theme.themeId)
+ 	}
+ 
+@@ -176,7 +183,8 @@ export class ThemeController implements BaseThemeProvider {
+ 	 * Set the theme, if permanent is true then the locally saved theme will be updated
+ 	 */
+ 	async setThemePreference(newThemePreference: ThemePreference, permanent: boolean = true) {
+-		const themeId = await this.resolveThemePreference(newThemePreference)
++		if (isDynamicPreference(newThemePreference) && (await this.applyDynamicTheme(newThemePreference, permanent))) return
++		const themeId = await this.resolveThemePreference(isDynamicPreference(newThemePreference) ? "auto:light|dark" : newThemePreference)
+ 		const newTheme = await this.getTheme(themeId)
+ 
+ 		this.applyTrustedTheme(newTheme, themeId)
+@@ -187,6 +195,24 @@ export class ThemeController implements BaseThemeProvider {
+ 		}
+ 	}
+ 
++	/** @return false if the theme can't be built because the OS provides no colors */
++	private async applyDynamicTheme(preference: ThemePreference, permanent: boolean): Promise<boolean> {
++		const isDark = await this.themeFacade.prefersDark()
++		const base = this.getBaseTheme(isDark ? "dark" : "light")
++		const dynamicTheme = await buildDynamicTheme(preference, isDark, base, () => this.themeFacade.getSystemColors(), this.whitelabelThemeGenerator)
++		if (dynamicTheme == null) return false
++
++		const changed = this._themeId !== dynamicTheme.themeId || JSON.stringify(this.getCurrentTheme()) !== JSON.stringify(dynamicTheme)
++		if (changed) {
++			// save it before the preference so that the native side finds it when it colors the window
++			await this.addOrOverwriteSavedThemes([dynamicTheme])
++			this.applyTrustedTheme(dynamicTheme, dynamicTheme.themeId)
++		}
++		this._themePreference = preference
++		if (permanent) await this.themeFacade.setThemePreference(preference)
++		return true
++	}
++
+ 	private async resolveThemePreference(newThemePreference: ThemePreference): Promise<ThemeId> {
+ 		if (newThemePreference === "auto:light|dark") {
+ 			if (EnvProviderSingleton.envProvider.isNextCloudPlugin()) {
+@@ -319,7 +345,7 @@ export class ThemeController implements BaseThemeProvider {
+ 
+ 	async getCustomThemes(): Promise<Array<ThemeId>> {
+ 		return mapAndFilterNull(await this.themeFacade.getThemes(), (theme) => {
+-			return !(theme.themeId in generateThemes(this.clientDetector)) ? theme.themeId : null
++			return !(theme.themeId in generateThemes(this.clientDetector)) && !DYNAMIC_THEME_IDS.includes(theme.themeId) ? theme.themeId : null
+ 		})
+ 	}
+ 
+@@ -386,6 +412,11 @@ export class NativeThemeFacade implements ThemeFacade {
+ 		const dispatcher = await this.themeFacade.getAsync()
+ 		return dispatcher.prefersDark()
+ 	}
++
++	async getSystemColors(): Promise<Record<string, string>> {
++		const dispatcher = await this.themeFacade.getAsync()
++		return dispatcher.getSystemColors()
++	}
+ }
+ 
+ export class WebThemeFacade implements ThemeFacade {
+@@ -414,6 +445,10 @@ export class WebThemeFacade implements ThemeFacade {
+ 		return this.mediaQuery?.matches ?? false
+ 	}
+ 
++	async getSystemColors(): Promise<Record<string, string>> {
++		return {}
++	}
++
+ 	addDarkListener(listener: () => unknown) {
+ 		this.mediaQuery?.addEventListener("change", listener)
+ 	}
