@@ -15,7 +15,7 @@ A scheduled workflow checks for new upstream desktop and Android releases every 
 
 ## Install
 
-**Android.** Download the APK from the latest `android-*` release, or add this repository to [Obtainium](https://github.com/ImranR98/Obtainium) and filter release titles by `^Android`. The APK has the official app ID `de.tutao.tutanota` but a different signing key. Android only installs it over the official app if signature checks are disabled (for example with CorePatch). Otherwise, uninstall the official app first and log in again.
+**Android.** [Add it to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22de.tutao.tutanota%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FD3SOX%2Ftuta-palette%22%2C%22author%22%3A%22D3SOX%22%2C%22name%22%3A%22Tuta%20Mail%20%28tuta-palette%29%22%2C%22additionalSettings%22%3A%22%7B%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5EAndroid%5C%22%7D%22%7D) to get updates, or download the APK from the latest `android-*` release. The Obtainium link filters release titles by `^Android`, so it ignores the desktop and pacman releases. The APK has the official app ID `de.tutao.tutanota` but a different signing key. Android only installs it over the official app if signature checks are disabled (for example with CorePatch). Otherwise, uninstall the official app first and log in again.
 
 **Arch Linux.** CI publishes a signed pacman repository as assets of the [`pacman`](https://github.com/D3SOX/tuta-palette/releases/tag/pacman) release. Trust its signing key and add the repository:
 
