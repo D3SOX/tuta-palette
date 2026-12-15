@@ -1,8 +1,8 @@
 # tuta-classic
 
-Unofficial builds of [Tuta Mail](https://github.com/tutao/tutanota) for Linux and Android with the color theme Tuta used up to release 309 (September 2025). The light theme has neutral grey surfaces and the dark red `#850122` accent. The dark theme has black and dark grey surfaces with the salmon `#E99497` accent. This project is not affiliated with Tutao GmbH.
+Unofficial builds of [Tuta Mail](https://github.com/tutao/tutanota) for Linux and Android with the color theme Tuta used up to release 309 (September 2025). The red light theme has neutral grey surfaces and the dark red `#850122` accent, and the red dark theme has black and dark grey surfaces with the salmon `#E99497` accent. The blue themes use the same surfaces with `#013E85` and `#ACC7FF` accents. This project is not affiliated with Tutao GmbH.
 
-Release 310 switched Tuta to Material 3 color tokens with tinted surfaces. Upstream renamed the tokens, so this project can't revert the old theme file. [`patch/classic-theme.ts`](patch/classic-theme.ts) maps the old colors onto the new tokens instead, for the mail app's default light and dark themes. Every other color, the OLED dark theme, and the calendar and drive apps stay as upstream ships them.
+Release 310 switched Tuta to Material 3 color tokens with tinted surfaces. Upstream renamed the tokens, so this project can't revert the old theme file. [`patch/classic-theme.ts`](patch/classic-theme.ts) maps the old colors onto the new tokens instead, for the mail app's red and blue light and dark themes. Every other color, the OLED dark theme, and the calendar and drive apps stay as upstream ships them.
 
 A scheduled workflow checks for new upstream desktop and Android releases every six hours, applies the patch to the release tag, and publishes the result here as `desktop-<version>` and `android-<version>` releases.
 

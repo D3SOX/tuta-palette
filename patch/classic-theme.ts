@@ -8,11 +8,18 @@
 
 const classicRed = "#850122"
 const classicSalmon = "#E99497"
+const classicBlue = "#013E85"
+const classicLightBlue = "#ACC7FF"
 
-const classicLight: Partial<Theme> = {
-	primary: classicRed,
+const classicStateBg: Partial<Theme> = {
+	state_bg_hover: "#8B8B8B38",
+	state_bg_focus: "#8B8B8B4A",
+	state_bg_active: "#8B8B8B61",
+}
+
+const classicLightSurfaces: Partial<Theme> = {
+	...classicStateBg,
 	on_primary: "#FFFFFF",
-	primary_container: classicRed,
 	on_primary_container: "#FFFFFF",
 	surface: "#FFFFFF",
 	surface_container: "#F6F6F6",
@@ -22,15 +29,11 @@ const classicLight: Partial<Theme> = {
 	on_surface_variant: "#707070",
 	outline: "#868686",
 	outline_variant: "#E1E1E1",
-	state_bg_hover: "#8B8B8B38",
-	state_bg_focus: "#8B8B8B4A",
-	state_bg_active: "#8B8B8B61",
 }
 
-const classicDark: Partial<Theme> = {
-	primary: classicSalmon,
+const classicDarkSurfaces: Partial<Theme> = {
+	...classicStateBg,
 	on_primary: "#232323",
-	primary_container: classicSalmon,
 	on_primary_container: "#232323",
 	surface: "#111111",
 	surface_container: "#232323",
@@ -40,18 +43,22 @@ const classicDark: Partial<Theme> = {
 	on_surface_variant: "#AEAEAE",
 	outline: "#999999",
 	outline_variant: "#363636",
-	state_bg_hover: "#8B8B8B38",
-	state_bg_focus: "#8B8B8B4A",
-	state_bg_active: "#8B8B8B61",
+}
+
+function classic(base: Theme, surfaces: Partial<Theme>, accent: string, logo: string): Theme {
+	return Object.freeze<Theme>({ ...base, ...surfaces, primary: accent, primary_container: accent, logo })
 }
 
 export const generateThemes = (clientDetector: ClientDetector): Themes => {
 	const themes = upstreamGenerateThemes(clientDetector)
 	// Only the mail app (web, desktop, Android) gets the classic look; calendar and drive keep upstream colors.
+	// In the mail app, light/dark are the red themes and light_secondary/dark_secondary the blue ones.
 	if (clientDetector.isCalendarApp() || clientDetector.isDriveApp()) return themes
 	return {
 		...themes,
-		light: Object.freeze<Theme>({ ...themes.light, ...classicLight, logo: getAppLogo(classicRed, clientDetector) }),
-		dark: Object.freeze<Theme>({ ...themes.dark, ...classicDark, logo: getAppLogo("#C5C7C7", clientDetector) }),
+		light: classic(themes.light, classicLightSurfaces, classicRed, getAppLogo(classicRed, clientDetector)),
+		dark: classic(themes.dark, classicDarkSurfaces, classicSalmon, getAppLogo("#C5C7C7", clientDetector)),
+		light_secondary: classic(themes.light_secondary, classicLightSurfaces, classicBlue, getAppLogo("#C5C7C7", clientDetector)),
+		dark_secondary: classic(themes.dark_secondary, classicDarkSurfaces, classicLightBlue, getAppLogo("#C5C7C7", clientDetector)),
 	}
 }
