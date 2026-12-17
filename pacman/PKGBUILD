@@ -1,8 +1,8 @@
 # Maintainer: D3SOX
 _appname=tutanota-desktop
 pkgname=tutanota-desktop-palette-bin
-pkgver=376.261210.1
-pkgrel=3
+pkgver=377.261215.0
+pkgrel=1
 pkgdesc="Tuta Mail desktop client with the classic color themes and Material You"
 arch=('x86_64')
 url="https://github.com/D3SOX/tuta-palette"
@@ -12,7 +12,7 @@ provides=("$_appname")
 conflicts=("$_appname" "$_appname-bin" "$_appname-linux")
 options=('!strip' '!debug')
 source=("$_appname-$pkgver.AppImage::$url/releases/download/desktop-$pkgver/$_appname-linux.AppImage")
-sha256sums=('19b1b42beaa57208092a2e1d4f97498e369841b2052da878fd17b8142001ec65')
+sha256sums=('bdbac7cbfbfa620f505388dfde371f92ca23c45c58f51316f7b26071acb074d4')
 
 prepare() {
   chmod +x "$_appname-$pkgver.AppImage"
