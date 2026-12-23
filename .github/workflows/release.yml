@@ -33,14 +33,19 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
           FORCE: ${{ inputs.force }}
         run: |
+          upstream=https://github.com/tutao/tutanota
           latest() {
-            git ls-remote --tags --refs https://github.com/tutao/tutanota "refs/tags/tutanota-$1-release-*" \
+            git ls-remote --tags --refs "$upstream" "refs/tags/tutanota-$1-release-*" \
               | sed "s|.*/tutanota-$1-release-||" | sort -V | tail -1
           }
           for platform in desktop android; do
             version=${INPUT_VERSION:-$(latest "$platform")}
             if [ "$FORCE" != true ] && gh release view "$platform-$version" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
               echo "$platform $version is already released"
+              version=""
+            # upstream hotfixes can be limited to one platform
+            elif ! git ls-remote --exit-code --tags "$upstream" "refs/tags/tutanota-$platform-release-$version" >/dev/null; then
+              echo "::warning::Upstream has no $platform release $version"
               version=""
             fi
             echo "$platform=$version" >> "$GITHUB_OUTPUT"
@@ -62,7 +67,7 @@ jobs:
         with:
           path: palette
       - name: Apply tuta-palette changes
-        run: palette/apply.sh .
+        run: palette/apply.sh . "$VERSION"
       - name: Read upstream emscripten version
         run: |
           echo "emscripten_version=$(sed -n 's/^  emscripten_version: *//p' .github/workflows/test.yml)" >> "$GITHUB_ENV"
@@ -163,7 +168,7 @@ jobs:
         with:
           path: palette
       - name: Apply tuta-palette changes
-        run: palette/apply.sh .
+        run: palette/apply.sh . "$VERSION"
       - name: Read upstream toolchain versions
         run: |
           echo "emscripten_version=$(sed -n 's/^  emscripten_version: *//p' .github/workflows/test.yml)" >> "$GITHUB_ENV"
